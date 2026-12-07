@@ -11,6 +11,8 @@ from ui.text import GOLD_TITLE, draw_text, wrap_text
 
 
 class PrologueScene(Scene):
+    tap_confirms = True
+
     def __init__(self, context, following: Scene):
         super().__init__(context)
         self.following = following

@@ -77,6 +77,8 @@ DEATH_MUSIC_FADE_MS = 400
 
 
 class GameScene(Scene):
+    touch_play = True
+
     def __init__(
         self,
         context: "GameContext",
@@ -165,6 +167,10 @@ class GameScene(Scene):
         self._process_events()
         self._check_outcomes()
         self._update_camera(dt)
+
+    def on_background(self) -> None:
+        if not self._transition.active:
+            self._open_pause_menu()
 
     def _open_pause_menu(self) -> None:
         from scenes.pause_scene import PauseScene

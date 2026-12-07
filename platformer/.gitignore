@@ -5,6 +5,9 @@ __pycache__/
 
 # Python packaging and build output
 build/
+# Android (buildozer)
+.buildozer/
+bin/
 dist/
 wheels/
 *.egg-info/

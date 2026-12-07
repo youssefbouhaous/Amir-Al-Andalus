@@ -16,6 +16,11 @@ class Scene(ABC):
 
     # Overlay scenes (pause) are drawn on top of the scene below them.
     is_overlay = False
+    # On a touch screen, does a tap anywhere count as Confirm? (Screens that
+    # say "press to continue"; menus use their buttons instead.)
+    tap_confirms = False
+    # Is this the level itself? It gets the on-screen pad and buttons.
+    touch_play = False
 
     def __init__(self, context: "GameContext") -> None:
         self.context = context
@@ -25,6 +30,9 @@ class Scene(ABC):
 
     def on_resume(self) -> None:
         """Called when a scene pushed on top of this one is popped."""
+
+    def on_background(self) -> None:
+        """Called when the app is sent to the background (phones)."""
 
     def handle_event(self, event: pygame.event.Event) -> None:
         """React to raw events (mouse). Keyboard goes through InputState."""

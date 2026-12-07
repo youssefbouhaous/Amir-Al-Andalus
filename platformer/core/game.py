@@ -7,8 +7,9 @@ from core import settings
 from core.assets import AssetManager
 from core.context import GameContext
 from core.display import Display
-from core.input import InputState
+from core.input import Action, InputState
 from core.save import SaveManager
+from core.touch import TouchControls
 from rendering.sprite_library import SpriteLibrary
 from scenes.scene_manager import SceneManager
 from ui.debug_overlay import DebugOverlay
@@ -34,6 +35,7 @@ class Game:
         assets = AssetManager(settings.ASSETS_DIR)
         self._scenes = SceneManager()
         self._input = InputState()
+        self._touch = TouchControls()
         self._debug_overlay = DebugOverlay()
         self._audio = AudioManager(assets)
         self._audio.set_volumes(options.music_volume, options.sfx_volume)
@@ -69,16 +71,31 @@ class Game:
 
     def _handle_events(self) -> None:
         events = pygame.event.get()
-        self._input.begin_frame(events)
+        top = self._scenes.top
+        self._touch.update(events, self._display.finger_to_frame, play=bool(top and top.touch_play))
+        touch_pressed = set(self._touch.pressed)
+        if self._touch.tapped and top is not None and top.tap_confirms:
+            touch_pressed.add(Action.CONFIRM)
+        self._input.begin_frame(events, self._touch.held, touch_pressed)
         for event in events:
             if event.type == pygame.QUIT:
                 self._scenes.quit()
+            elif event.type == pygame.APP_WILLENTERBACKGROUND:
+                self._enter_background()
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_F1:
                 self._debug_overlay.toggle()
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
                 self.toggle_fullscreen()
             else:
                 self._scenes.handle_event(self._display.to_frame(event))
+
+    def _enter_background(self) -> None:
+        """The phone switched away (home button, a call): pause the level and save,
+        since Android may close the app without asking."""
+        self._touch.reset()
+        if self._scenes.top is not None:
+            self._scenes.top.on_background()
+        self._save.save()
 
     def toggle_fullscreen(self) -> None:
         options = self._save.data.options
@@ -102,5 +119,6 @@ class Game:
     def _draw(self) -> None:
         self._scenes.draw(self._screen)
         top = self._scenes.top
+        self._touch.draw(self._screen)
         self._debug_overlay.draw(self._screen, top.debug_lines() if top else [])
         self._display.present()

@@ -16,6 +16,8 @@ def with_story(context, session, sequence, following):
 
 
 class StoryScene(Scene):
+    tap_confirms = True
+
     def __init__(self, context, sequence: StorySequence, following: Scene):
         super().__init__(context)
         self.sequence = sequence

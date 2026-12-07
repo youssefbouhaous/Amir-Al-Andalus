@@ -243,6 +243,34 @@ tracks live in `core/prologue.py`. Both are separate from all level geometry.
 | F1 | Debug view (hitboxes, tile collision, velocity, camera) |
 | F5 | Reload the current level file from disk (for editing in Tiled) |
 
+## Android
+
+The same game runs on Android phones and tablets: same 960x540 picture
+(letterboxed to the screen), same physics, same levels and audio.
+
+**Touch controls** appear during play, drawn translucently over the picture:
+a thumb pad on the left (slide for Left/Right, push up or down for Up/Down)
+and Jump, Attack (ATK), Dash and Power (PWR) on the right, plus a pause
+button (II) under the score. Hold Jump to leap farther, exactly as with a key.
+In menus, tap the buttons; on "continue" screens tap anywhere. The Android
+back button pauses the game and goes back in menus. A Bluetooth gamepad or
+keyboard also works. Leaving the app pauses the level and saves.
+
+**Building the APK.** buildozer only runs on Linux/macOS, so the
+`Android APK` GitHub Actions workflow (`.github/workflows/android.yml`) builds
+it: push to `main` or `android`, or run it from the Actions tab, then download
+`amir-al-andalus-apk` from the run's Artifacts. On Linux:
+
+```bash
+pip install buildozer==1.5.0 cython==0.29.36
+buildozer android debug        # -> bin/amiralandalus-*-debug.apk
+```
+
+Install it on the phone (allow "install unknown apps" for your browser or file
+manager). `buildozer.spec` holds the settings; `android/recipes/pygame` pins
+pygame 2.6.1, the desktop version; `python -m tools.build_android_art` redraws
+the launcher icon.
+
 ## Project structure
 
 ```

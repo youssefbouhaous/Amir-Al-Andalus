@@ -38,9 +38,10 @@ DEFAULT_BINDINGS: Final[Mapping[Action, tuple[int, ...]]] = {
     Action.DASH: (pygame.K_c, pygame.K_l, pygame.K_LCTRL, pygame.K_RCTRL),
     # The manuscript power earned in the current level.
     Action.POWER: (pygame.K_v, pygame.K_e),
-    Action.PAUSE: (pygame.K_ESCAPE, pygame.K_p),
+    # AC_BACK is the Android back button / gesture.
+    Action.PAUSE: (pygame.K_ESCAPE, pygame.K_p, pygame.K_AC_BACK),
     Action.CONFIRM: (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE, pygame.K_z),
-    Action.BACK: (pygame.K_ESCAPE, pygame.K_BACKSPACE),
+    Action.BACK: (pygame.K_ESCAPE, pygame.K_BACKSPACE, pygame.K_AC_BACK),
     Action.RELOAD_LEVEL: (pygame.K_F5,),
 }
 
@@ -78,6 +79,7 @@ class InputState:
         self._pressed: set[Action] = set()
         self._released: set[Action] = set()
         self._pad_held: set[Action] = set()
+        self._touch_held: frozenset[Action] = frozenset()
         self._pads: dict[int, pygame.joystick.JoystickType] = {}
         self.any_pressed = False
         if pygame.joystick.get_init():
@@ -96,7 +98,13 @@ class InputState:
         except pygame.error:
             pass
 
-    def begin_frame(self, events: Iterable[pygame.event.Event]) -> None:
+    def begin_frame(
+        self,
+        events: Iterable[pygame.event.Event],
+        touch_held: Iterable[Action] = (),
+        touch_pressed: Iterable[Action] = (),
+    ) -> None:
+        """``touch_held``/``touch_pressed`` come from the on-screen controls (core/touch.py)."""
         self._pressed.clear()
         self._released.clear()
         self.any_pressed = False
@@ -126,7 +134,15 @@ class InputState:
         self._pressed |= pad_held - self._pad_held
         self._released |= self._pad_held - pad_held
         self._pad_held = pad_held
-        self._held = held | pad_held
+
+        touch_held = frozenset(touch_held)
+        touch_pressed = set(touch_pressed)
+        self._pressed |= (touch_held - self._touch_held) | touch_pressed
+        self._released |= self._touch_held - touch_held
+        if touch_pressed:
+            self.any_pressed = True
+        self._touch_held = touch_held
+        self._held = held | pad_held | touch_held
 
     def _poll_pads(self) -> set[Action]:
         held: set[Action] = set()

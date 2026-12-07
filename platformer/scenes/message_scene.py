@@ -21,6 +21,8 @@ TITLE_OFFSET = 70
 
 
 class MessageScene(Scene):
+    tap_confirms = True
+
     def __init__(
         self,
         context: "GameContext",

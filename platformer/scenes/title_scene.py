@@ -62,6 +62,10 @@ class TitleScene(Scene):
         ])
         self._menu = Menu(entries, (settings.SCREEN_WIDTH // 2, 335), self.context.audio)
 
+    @property
+    def tap_confirms(self) -> bool:
+        return self._showing_controls  # a tap closes the controls page
+
     def on_enter(self) -> None:
         self.context.audio.play_music(settings.MENU_MUSIC)
 

@@ -77,6 +77,18 @@ class Display:
                            round(event.rel[1] * FRAME[1] / view.height))
         return pygame.event.Event(event.type, data)
 
+    def finger_to_frame(self, x: float, y: float) -> tuple[float, float]:
+        """A touch position (0..1 across the window) to frame pixels; past the picture's
+        edges (the black bars on a wide phone) it runs outside 0..960 / 0..540."""
+        output = self._sharp.output if self._sharp is not None else None
+        if not output:
+            output = pygame.display.get_window_size()
+        if min(output) < 1:
+            return (x * FRAME[0], y * FRAME[1])
+        view = fit_view(output)
+        return ((x * output[0] - view.x) * FRAME[0] / view.width,
+                (y * output[1] - view.y) * FRAME[1] / view.height)
+
     @staticmethod
     def toggle_fullscreen() -> None:
         pygame.display.toggle_fullscreen()
@@ -113,6 +125,7 @@ class SharpPresenter:
         self._big = None
         self._factor = 0
         self.view = pygame.Rect((0, 0), FRAME)    # where the frame sits in the window, in pixels
+        self.output: tuple[int, int] | None = None  # the window's size in pixels, once known
 
     def present(self, frame: pygame.Surface) -> None:
         renderer = self._renderer
@@ -120,6 +133,7 @@ class SharpPresenter:
             renderer.logical_size = (0, 0)        # we place the picture; pygame sets this again on F11
         renderer.set_viewport(None)
         output = renderer.get_viewport().size
+        self.output = tuple(output)
         if min(output) < 1:
             return                                # minimised
         self.view = fit_view(output)

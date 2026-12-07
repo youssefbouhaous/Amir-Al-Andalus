@@ -18,6 +18,10 @@ Color = tuple[int, int, int]
 
 def _user_dir(kind: str) -> Path:
     """Per-user folder for saves ("data") or regenerable files ("cache")."""
+    android_private = os.environ.get("ANDROID_PRIVATE")
+    if android_private:
+        # The app's private storage on Android (set by python-for-android).
+        return Path(android_private) / kind
     if sys.platform.startswith("win"):
         base = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or Path.home())
         return base / "AmirAlAndalus" / kind
