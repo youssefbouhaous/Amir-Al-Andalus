@@ -15,3 +15,4 @@ game_state.jsonl
 /*
 !/.gitignore
 !/platformer/
+!/.github/
