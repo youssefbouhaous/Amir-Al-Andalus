@@ -32,6 +32,16 @@ class Pygame2Recipe(CompiledComponentsPythonRecipe):
         super().prebuild_arch(arch)
         with current_directory(self.get_build_dir(arch.arch)):
             setup_template = open(join("buildconfig", "Setup.Android.SDL2.in")).read()
+            # pygame 2.6's Android template forgets the SIMD blitters that
+            # alphablit.c calls (SSE2 on x86, NEON through sse2neon on ARM):
+            # without them pygame.surface fails to load ("cannot locate symbol
+            # alphablit_alpha_sse2_argb_surf_alpha"). Same sources as desktop.
+            plain_surface = "surface src_c/surface.c"
+            assert plain_surface in setup_template, "pygame's Android Setup template changed"
+            setup_template = setup_template.replace(
+                plain_surface,
+                "surface src_c/simd_blitters_sse2.c src_c/simd_blitters_avx2.c src_c/surface.c",
+            )
             env = self.get_recipe_env(arch)
             env['ANDROID_ROOT'] = join(self.ctx.ndk.sysroot, 'usr')
 
