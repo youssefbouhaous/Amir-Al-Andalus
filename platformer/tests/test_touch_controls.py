@@ -88,6 +88,22 @@ class TouchControlTests(unittest.TestCase):
         self.assertTrue(touch.tapped)
         self.assertFalse(touch.visible)
 
+    def test_three_finger_tap(self):
+        touch = TouchControls(always_visible=True)
+        touch.update([finger(pygame.FINGERDOWN, 1, (480, 100)), finger(pygame.FINGERDOWN, 2, (500, 100))], frame, play=True)
+        self.assertFalse(touch.three_finger_tap)
+        touch.update([finger(pygame.FINGERDOWN, 3, (520, 100))], frame, play=True)
+        self.assertTrue(touch.three_finger_tap)
+        touch.update([], frame, play=True)
+        self.assertFalse(touch.three_finger_tap)
+
+    def test_draws_on_a_frame(self):
+        surface = pygame.Surface((960, 540))
+        touch = TouchControls(always_visible=True)
+        touch.update([finger(pygame.FINGERDOWN, 1, (PAD_CENTER[0] + 40, PAD_CENTER[1]))], frame, play=True)
+        touch.draw(surface)
+        self.assertNotEqual(surface.get_at(PAD_CENTER)[:3], (0, 0, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

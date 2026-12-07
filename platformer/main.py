@@ -13,6 +13,10 @@ def main() -> int:
     # Android: deliver the back button to the game (it pauses / goes back)
     # instead of letting it close the app. Ignored on other systems.
     os.environ.setdefault("SDL_ANDROID_TRAP_BACK_BUTTON", "1")
+    if hasattr(sys, "getandroidapilevel"):
+        # While the music composer thread works, hand the interpreter back to
+        # the game loop sooner (default 5 ms) so frames are not held up on a phone.
+        sys.setswitchinterval(0.001)
     logging.basicConfig(
         level=logging.INFO, format="%(levelname)s %(name)s: %(message)s"
     )

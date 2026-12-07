@@ -112,7 +112,10 @@ class _MusicLibrary:
     def __init__(self) -> None:
         self._ready: dict[str, np.ndarray] = {}
         self._lock = threading.Lock()
-        self._wanted: list[str] = list(PREWARM)
+        # On a phone, composing every track up front takes minutes of CPU and
+        # makes play stutter; there, a track is composed when first needed
+        # (then cached, so it is instant next time).
+        self._wanted: list[str] = [] if settings.ON_ANDROID else list(PREWARM)
         self._event = threading.Event()
         self._event.set()
         self._thread = threading.Thread(target=self._work, name="music-composer", daemon=True)

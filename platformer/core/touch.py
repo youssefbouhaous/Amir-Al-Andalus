@@ -14,17 +14,17 @@ Two layouts:
   anywhere counts as Confirm.
 
 The controls are drawn translucently over the finished 960x540 frame, only
-while touch is in use, so the picture underneath is unchanged.
+while touch is in use, so the picture underneath is unchanged. Tapping with
+three fingers shows or hides the FPS readout (the F1 panel).
 """
 
 import math
-import os
-import sys
 from dataclasses import dataclass
 from typing import Final
 
 import pygame
 
+from core import settings
 from core.input import Action
 
 FRAME_W: Final = 960
@@ -67,15 +67,11 @@ BUTTON_SLACK: Final = 26
 BUTTON_AREA_LEFT: Final = 560
 
 
-def running_on_android() -> bool:
-    return hasattr(sys, "getandroidapilevel") or "ANDROID_ARGUMENT" in os.environ
-
-
 class TouchControls:
     """Tracks every finger on screen and the actions they hold."""
 
     def __init__(self, always_visible: bool | None = None) -> None:
-        self._always_visible = running_on_android() if always_visible is None else always_visible
+        self._always_visible = settings.ON_ANDROID if always_visible is None else always_visible
         self._touch_seen = False
         # finger key -> (frame position, what it controls: "pad", an Action, or None)
         self._fingers: dict[tuple[int, int], tuple[tuple[float, float], object]] = {}
@@ -83,8 +79,9 @@ class TouchControls:
         self.pressed: set[Action] = set()  # pressed this frame (kept even if released at once)
         self.tapped = False       # a finger went down this frame (for "tap to continue")
         self._play = False
-        self._overlay: pygame.Surface | None = None
+        self._sprites: dict[tuple, pygame.Surface] = {}
         self._font: pygame.font.Font | None = None
+        self.three_finger_tap = False  # toggles the FPS readout
 
     @property
     def visible(self) -> bool:
@@ -98,6 +95,7 @@ class TouchControls:
             self._play = play
             self._fingers = {key: (pos, None) for key, (pos, _) in self._fingers.items()}
         self.tapped = False
+        self.three_finger_tap = False
         self.pressed = set()
         for event in events:
             if event.type not in (pygame.FINGERDOWN, pygame.FINGERMOTION, pygame.FINGERUP):
@@ -110,6 +108,8 @@ class TouchControls:
             if event.type == pygame.FINGERDOWN:
                 self._touch_seen = True
                 self.tapped = True
+                if len(self._fingers) == 2:   # this is the third finger down
+                    self.three_finger_tap = True
                 owner = self._claim(pos) if play else None
                 self._fingers[key] = (pos, owner)
                 if owner == "pad":
@@ -156,53 +156,86 @@ class TouchControls:
         return held
 
     # --- Drawing ----------------------------------------------------------------------
+    # Each control is drawn once into a small sprite (one per look: idle, held,
+    # each pad direction), so a frame only blits a few small images. Redrawing
+    # them into a full-screen layer every frame cost a phone several ms.
     def draw(self, surface: pygame.Surface) -> None:
         if not self.visible:
             return
-        if self._font is None:
-            self._font = pygame.font.Font(None, 22)
-        overlay = self._overlay
-        if overlay is None or overlay.get_size() != surface.get_size():
-            overlay = self._overlay = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 0))
-        self._draw_pad(overlay)
-        for button in (*BUTTONS, PAUSE_BUTTON):
-            self._draw_button(overlay, button, button.action in self.held)
-        surface.blit(overlay, (0, 0))
-
-    def _draw_pad(self, overlay: pygame.Surface) -> None:
         held = self.held
-        pygame.draw.circle(overlay, (255, 255, 255, ALPHA // 2), PAD_CENTER, PAD_RADIUS)
-        pygame.draw.circle(overlay, (255, 255, 255, ALPHA), PAD_CENTER, PAD_RADIUS, 3)
-        cx, cy = PAD_CENTER
-        reach = PAD_RADIUS - 20
-        arrows = (
-            (Action.LEFT, (-1, 0)), (Action.RIGHT, (1, 0)),
-            (Action.UP, (0, -1)), (Action.DOWN, (0, 1)),
-        )
-        for action, (dx, dy) in arrows:
-            tip = (cx + dx * (reach + 10), cy + dy * (reach + 10))
-            base = (cx + dx * (reach - 10), cy + dy * (reach - 10))
-            side = (-dy * 12, dx * 12)
-            points = [tip, (base[0] + side[0], base[1] + side[1]), (base[0] - side[0], base[1] - side[1])]
-            alpha = ALPHA_HELD + 60 if action in held else ALPHA + 40
-            pygame.draw.polygon(overlay, (255, 255, 255, min(255, alpha)), points)
-        # The thumb's position on the pad.
+        pad_held = frozenset(held & _PAD_ACTIONS)
+        pad = self._sprite(("pad", pad_held), lambda: _pad_sprite(pad_held))
+        surface.blit(pad, pad.get_rect(center=PAD_CENTER))
         for pos, owner in self._fingers.values():
             if owner == "pad":
-                dx, dy = pos[0] - cx, pos[1] - cy
-                length = math.hypot(dx, dy)
-                if length > PAD_RADIUS - 24:
-                    dx, dy = dx / length * (PAD_RADIUS - 24), dy / length * (PAD_RADIUS - 24)
-                pygame.draw.circle(overlay, (255, 255, 255, ALPHA_HELD), (cx + dx, cy + dy), 24)
+                thumb = self._sprite(("thumb",), _thumb_sprite)
+                surface.blit(thumb, thumb.get_rect(center=thumb_position(pos)))
+        for button in (*BUTTONS, PAUSE_BUTTON):
+            down = button.action in held
+            sprite = self._sprite(("button", button, down), lambda: self._button_sprite(button, down))
+            surface.blit(sprite, sprite.get_rect(center=button.center))
 
-    def _draw_button(self, overlay: pygame.Surface, button: TouchButton, held: bool) -> None:
+    def _sprite(self, key, make) -> pygame.Surface:
+        sprite = self._sprites.get(key)
+        if sprite is None:
+            sprite = self._sprites[key] = make()
+        return sprite
+
+    def _button_sprite(self, button: TouchButton, held: bool) -> pygame.Surface:
+        if self._font is None:
+            self._font = pygame.font.Font(None, 22)
         alpha = ALPHA_HELD if held else ALPHA
-        pygame.draw.circle(overlay, (255, 255, 255, alpha // 2), button.center, button.radius)
-        pygame.draw.circle(overlay, (255, 255, 255, alpha), button.center, button.radius, 3)
+        size = button.radius * 2 + 2
+        sprite = pygame.Surface((size, size), pygame.SRCALPHA)
+        center = (size // 2, size // 2)
+        pygame.draw.circle(sprite, (255, 255, 255, alpha // 2), center, button.radius)
+        pygame.draw.circle(sprite, (255, 255, 255, alpha), center, button.radius, 3)
         text = self._font.render(button.label, True, (255, 255, 255))
         text.set_alpha(min(255, alpha + 80))
-        overlay.blit(text, text.get_rect(center=button.center))
+        sprite.blit(text, text.get_rect(center=center))
+        return sprite
+
+
+_PAD_ACTIONS: Final = frozenset((Action.LEFT, Action.RIGHT, Action.UP, Action.DOWN))
+THUMB_RADIUS: Final = 24
+
+
+def _pad_sprite(held: frozenset) -> pygame.Surface:
+    size = PAD_RADIUS * 2 + 2
+    sprite = pygame.Surface((size, size), pygame.SRCALPHA)
+    c = size // 2
+    pygame.draw.circle(sprite, (255, 255, 255, ALPHA // 2), (c, c), PAD_RADIUS)
+    pygame.draw.circle(sprite, (255, 255, 255, ALPHA), (c, c), PAD_RADIUS, 3)
+    reach = PAD_RADIUS - 20
+    arrows = (
+        (Action.LEFT, (-1, 0)), (Action.RIGHT, (1, 0)),
+        (Action.UP, (0, -1)), (Action.DOWN, (0, 1)),
+    )
+    for action, (dx, dy) in arrows:
+        tip = (c + dx * (reach + 10), c + dy * (reach + 10))
+        base = (c + dx * (reach - 10), c + dy * (reach - 10))
+        side = (-dy * 12, dx * 12)
+        points = [tip, (base[0] + side[0], base[1] + side[1]), (base[0] - side[0], base[1] - side[1])]
+        alpha = ALPHA_HELD + 60 if action in held else ALPHA + 40
+        pygame.draw.polygon(sprite, (255, 255, 255, min(255, alpha)), points)
+    return sprite
+
+
+def _thumb_sprite() -> pygame.Surface:
+    sprite = pygame.Surface((THUMB_RADIUS * 2, THUMB_RADIUS * 2), pygame.SRCALPHA)
+    pygame.draw.circle(sprite, (255, 255, 255, ALPHA_HELD), (THUMB_RADIUS, THUMB_RADIUS), THUMB_RADIUS)
+    return sprite
+
+
+def thumb_position(pos: tuple[float, float]) -> tuple[float, float]:
+    """Where the thumb marker sits on the pad: under the finger, kept inside the ring."""
+    cx, cy = PAD_CENTER
+    dx, dy = pos[0] - cx, pos[1] - cy
+    limit = PAD_RADIUS - THUMB_RADIUS
+    length = math.hypot(dx, dy)
+    if length > limit:
+        dx, dy = dx / length * limit, dy / length * limit
+    return (cx + dx, cy + dy)
 
 
 def pad_directions(pos: tuple[float, float]) -> set[Action]:

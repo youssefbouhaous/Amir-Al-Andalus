@@ -33,6 +33,9 @@ def _user_dir(kind: str) -> Path:
     return Path(os.environ.get(env) or default) / "amir-al-andalus"
 
 
+# Running as the Android app (python-for-android)?
+ON_ANDROID: Final = hasattr(sys, "getandroidapilevel") or "ANDROID_ARGUMENT" in os.environ
+
 # --- Paths ------------------------------------------------------------------
 PROJECT_ROOT: Final = Path(__file__).resolve().parent.parent
 ASSETS_DIR: Final = PROJECT_ROOT / "assets"

@@ -1,3 +1,4 @@
+import logging
 import math
 
 import pygame
@@ -16,6 +17,9 @@ from ui.debug_overlay import DebugOverlay
 from world.level_loader import LevelLoader
 
 
+logger = logging.getLogger(__name__)
+
+
 class Game:
     """Owns the window, the clock and the main loop.
 
@@ -30,6 +34,9 @@ class Game:
         # The game draws a fixed 960x540 frame; the display keeps it sharp at any window size.
         self._display = Display(options.fullscreen)
         self._screen = self._display.frame
+        logger.info("Display: window %s, sharp scaling %s, renderer %s",
+                    pygame.display.get_window_size(), self._display.sharp,
+                    getattr(pygame.display, "_get_renderer_info", lambda: None)())
         self._clock = pygame.time.Clock()
 
         assets = AssetManager(settings.ASSETS_DIR)
@@ -77,6 +84,8 @@ class Game:
         if self._touch.tapped and top is not None and top.tap_confirms:
             touch_pressed.add(Action.CONFIRM)
         self._input.begin_frame(events, self._touch.held, touch_pressed)
+        if self._touch.three_finger_tap:
+            self._debug_overlay.toggle()
         for event in events:
             if event.type == pygame.QUIT:
                 self._scenes.quit()
