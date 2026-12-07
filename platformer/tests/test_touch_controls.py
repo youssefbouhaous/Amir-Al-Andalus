@@ -24,6 +24,7 @@ class TouchControlTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.display.init()
+        pygame.font.init()
 
     @classmethod
     def tearDownClass(cls):
