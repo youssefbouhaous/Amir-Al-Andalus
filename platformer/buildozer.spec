@@ -28,7 +28,8 @@ android.api = 33
 android.minapi = 24
 android.ndk = 25b
 android.accept_sdk_license = True
-android.archs = arm64-v8a, armeabi-v7a
+# x86_64: Chromebooks, and the emulator the build tests the APK on.
+android.archs = arm64-v8a, armeabi-v7a, x86_64
 android.allow_backup = True
 # Keep the screen on while playing.
 android.wakelock = True
