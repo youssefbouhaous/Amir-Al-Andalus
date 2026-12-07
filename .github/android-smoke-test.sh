@@ -16,6 +16,10 @@ echo "App state after 75 s: $STATE"
 grep -E "python|Python|SDL|AndroidRuntime|FATAL|DEBUG|linker|dlopen|Traceback|Error|amiralandalus" logcat.txt \
   | grep -vE "chatty|GnssHAL|NetworkMonitor" > relevant.txt || true
 echo "::notice title=App state::$STATE after 75 s"
+# The game's own messages (display setup, warnings, tracebacks).
+game_lines=$(grep -E " python  : (INFO|WARNING|ERROR|CRITICAL|Traceback|  File|[A-Za-z]*Error)" logcat.txt | tail -n 30 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/
+/%0A/g')
+echo "::notice title=Game log::${game_lines:-none}"
 # Annotations: at most 10 per step, so send the last 400 lines in 10 parts.
 tail -n 400 relevant.txt | split -l 40 - part_
 for part in part_*; do

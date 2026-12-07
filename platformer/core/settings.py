@@ -52,6 +52,10 @@ GAME_TAGLINE: Final = "Seek the Sword of Light"
 SCREEN_WIDTH: Final = 960
 SCREEN_HEIGHT: Final = 540
 FPS: Final = 60
+# On phones the screen's refresh (vsync) paces the game instead: a 60 FPS cap
+# on a 90 Hz screen (Galaxy A24 and many others) only ever lands on every
+# second refresh, i.e. 45 FPS. This is a safety cap above any common refresh.
+ANDROID_VSYNC_FPS_CAP: Final = 120
 
 # --- Timing -----------------------------------------------------------------
 # A frame that took longer than this (window drag, breakpoint, disk stall) is

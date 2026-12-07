@@ -33,6 +33,7 @@ MAX_FACTOR = 4          # 3840x2160 covers a 4K screen; anything bigger is smoot
 
 _MOUSE_EVENTS = (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)
 _RENDERER_SOFTWARE = 0x1
+_RENDERER_PRESENTVSYNC = 0x4
 _RENDERER_TARGETTEXTURE = 0x8
 _BLEND_NONE = 0
 # pygame tags every event with the Window wrapper made for its window, without holding a reference
@@ -46,6 +47,11 @@ class Display:
         flags = pygame.SCALED | pygame.RESIZABLE
         if fullscreen:
             flags |= pygame.FULLSCREEN
+        if settings.ON_ANDROID:
+            # Ask for full 8-bit colour channels. Left unset, Android may give
+            # the window a 16-bit (RGB565) surface: banded skies, duller colours.
+            for attribute in (pygame.GL_RED_SIZE, pygame.GL_GREEN_SIZE, pygame.GL_BLUE_SIZE):
+                pygame.display.gl_set_attribute(attribute, 8)
         try:
             self.frame = pygame.display.set_mode(FRAME, flags, vsync=1)
         except pygame.error:
@@ -55,6 +61,15 @@ class Display:
     @property
     def sharp(self) -> bool:
         return self._sharp is not None
+
+    @property
+    def vsync(self) -> bool:
+        """Does presenting a frame wait for the screen's refresh?"""
+        try:
+            info = pygame.display._get_renderer_info()
+        except (AttributeError, pygame.error):
+            return False
+        return bool(info and info[1] & _RENDERER_PRESENTVSYNC)
 
     def present(self) -> None:
         if self._sharp is not None:

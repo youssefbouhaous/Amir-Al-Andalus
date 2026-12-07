@@ -34,10 +34,13 @@ class Game:
         # The game draws a fixed 960x540 frame; the display keeps it sharp at any window size.
         self._display = Display(options.fullscreen)
         self._screen = self._display.frame
-        logger.info("Display: window %s, sharp scaling %s, renderer %s",
-                    pygame.display.get_window_size(), self._display.sharp,
+        logger.info("Display: window %s, sharp scaling %s, vsync %s, renderer %s",
+                    pygame.display.get_window_size(), self._display.sharp, self._display.vsync,
                     getattr(pygame.display, "_get_renderer_info", lambda: None)())
         self._clock = pygame.time.Clock()
+        self._fps_cap = settings.FPS
+        if settings.ON_ANDROID and self._display.vsync:
+            self._fps_cap = settings.ANDROID_VSYNC_FPS_CAP
 
         assets = AssetManager(settings.ASSETS_DIR)
         self._scenes = SceneManager()
@@ -66,7 +69,7 @@ class Game:
 
         try:
             while self._scenes.running:
-                frame_time = self._clock.tick(settings.FPS) / 1000.0
+                frame_time = self._clock.tick(self._fps_cap) / 1000.0
                 frame_time = min(frame_time, settings.MAX_FRAME_TIME)
 
                 self._handle_events()
