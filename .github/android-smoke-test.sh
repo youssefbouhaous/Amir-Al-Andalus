@@ -11,7 +11,13 @@ adb shell am start -n "$PKG/org.kivy.android.PythonActivity"
 sleep 75
 adb logcat -d > logcat.txt
 adb exec-out screencap -p > screen.png || true
-if adb shell pidof "$PKG" >/dev/null; then STATE=running; else STATE=stopped; fi
+# Judged by what is printed: before Android 7, adb shell does not pass on exit codes.
+# pidof where Android has it; before that, ps lists every process.
+if adb shell pidof "$PKG" 2>/dev/null | grep -q "[0-9]" || adb shell ps 2>/dev/null | grep -q "$PKG"; then
+  STATE=running
+else
+  STATE=stopped
+fi
 echo "App state after 75 s: $STATE"
 grep -E "python|Python|SDL|AndroidRuntime|FATAL|DEBUG|linker|dlopen|Traceback|Error|amiralandalus" logcat.txt \
   | grep -vE "chatty|GnssHAL|NetworkMonitor" > relevant.txt || true

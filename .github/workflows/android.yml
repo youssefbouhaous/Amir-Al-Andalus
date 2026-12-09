@@ -57,10 +57,16 @@ jobs:
           if-no-files-found: error
 
   # Starts the APK in an Android emulator and reports whether it keeps
-  # running, with the app's log, so a crash on start shows up here.
+  # running, with the app's log, so a crash on start shows up here. On the
+  # oldest Androids it supports (5.1 and 6.0, what phones like the Galaxy J5
+  # run) and on Android 11.
   smoke-test:
     needs: apk
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [22, 23, 30]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -79,7 +85,7 @@ jobs:
       - name: Run the APK in an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: google_apis
           disable-animations: true
@@ -89,7 +95,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-log
+          name: emulator-log-api${{ matrix.api-level }}
           path: |
             logcat.txt
             screen.png

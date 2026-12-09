@@ -25,7 +25,8 @@ orientation = landscape, landscape-reverse
 fullscreen = 1
 
 android.api = 33
-android.minapi = 24
+# Android 5.0 and up, so older phones such as the Galaxy J5 (2015, Android 5.1 or 6.0) run it.
+android.minapi = 21
 android.ndk = 25b
 android.accept_sdk_license = True
 # x86_64: Chromebooks, and the emulator the build tests the APK on.
