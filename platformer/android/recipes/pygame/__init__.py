@@ -42,6 +42,13 @@ class Pygame2Recipe(CompiledComponentsPythonRecipe):
                 plain_surface,
                 "surface src_c/simd_blitters_sse2.c src_c/simd_blitters_avx2.c src_c/surface.c",
             )
+            # pygame's modules call the C maths library (pow, sqrt, ...) without linking
+            # it. Android 6 and later find it anyway; Android 5 does not, and the game
+            # stops on its first import ("cannot locate symbol pow referenced by
+            # pygame/color.so"). Every module links $(SDL), so link libm there.
+            sdl_lines = [line for line in setup_template.splitlines() if line.startswith("SDL =")]
+            assert len(sdl_lines) == 1, "pygame's Android Setup template changed"
+            setup_template = setup_template.replace(sdl_lines[0], sdl_lines[0] + " -lm")
             env = self.get_recipe_env(arch)
             env['ANDROID_ROOT'] = join(self.ctx.ndk.sysroot, 'usr')
 
