@@ -443,7 +443,9 @@ class Player(PlayerAcrobatics, PlayerMoves, Entity):
     def _update_wall_contact(self, dt: float, world: "World") -> None:
         body = self.body
         self._wall_side = 0
-        if not body.on_ground:
+        # A level that hasn't taught wall-jumps yet: walls give no grip at all
+        # (no slide, no jump), so a tall wall is a real wall.
+        if not body.on_ground and "walljump" not in self.locked_moves:
             for side in (-1, 1):
                 if world.collision.solid_beside(body.left, body.top, body.right, body.bottom, side):
                     self._wall_side = side

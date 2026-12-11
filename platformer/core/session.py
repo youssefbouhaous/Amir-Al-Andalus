@@ -43,6 +43,8 @@ class GameSession:
     level_coins: int = 0
     level_enemies: int = 0
     pages_found: set[int] = field(default_factory=set)
+    # Puzzles solved in this level (group names), kept across falls.
+    opened_groups: set[str] = field(default_factory=set)
     total_deaths: int = 0
     # A standalone level-select run returns to the selection screen.
     replay: bool = False
@@ -70,6 +72,8 @@ class GameSession:
                 if event.value >= 0 and event.value not in self.pages_found:
                     self.pages_found.add(event.value)
                     points = settings.SCORE_PAGE
+            case EventType.GROUP_OPENED if isinstance(event.value, str):
+                self.opened_groups.add(event.value)
             case EventType.ENEMY_STOMPED:
                 combo = event.value if isinstance(event.value, int) else 1
                 if combo > len(STOMP_CHAIN):
@@ -104,6 +108,7 @@ class GameSession:
         self.level_coins = 0
         self.level_enemies = 0
         self.pages_found = set()
+        self.opened_groups = set()
 
     def continue_after_game_over(self) -> None:
         """Start the same level again with fresh lives but no score."""

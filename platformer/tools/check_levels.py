@@ -10,7 +10,12 @@ dash in five directions, glides, slide jumps, wall-jump climbs, ring swings
 with several release timings, pounds) by feeding PlayerIntents to a real
 Player and stepping the real collision code. Wherever he lands becomes a
 new node. Doors, drums, fountains, updrafts, dash lanterns, rings, cracked
-stone and pound plates all behave as in the game.
+stone, pound plates and sun/moon switch blocks all behave as in the game
+(which of sun or moon is solid is part of each place). So do the orchard's
+waterworks: a sluice pool is dry (its brambles kill, its pads and its page
+are gone) until its plate is pounded, a noria's seats are only footing once
+its plate is pounded, and the Moon-Clock's veil is a wall until all of the
+level's pages are found (that is when the nightingale can sing at it).
 
 It reports:
 * whether the goal is reachable from the spawn,
@@ -38,6 +43,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 from core import settings  # noqa: E402
+from world.collision_map import TileCollision  # noqa: E402
 from entities.player_controller import PlayerIntent  # noqa: E402
 
 T = settings.TILE_SIZE
@@ -51,6 +57,7 @@ Macro = Callable[[float, object, dict], PlayerIntent]
 class Node:
     x: int      # quantised centre x (px)
     y: int      # feet (px)
+    phase: str = ""  # which of sun/moon blocks is solid ("" without a switch)
 
 
 def _intent(axis: int = 0, jump_p: bool = False, jump_h: bool = False, up: bool = False, down_h: bool = False,
@@ -203,7 +210,7 @@ def _swing(d: int, release_after: float, dash_after: bool = False, glide_after: 
 
 def macro_library() -> list[tuple[str, Macro, int]]:
     """(name, macro, run-up direction). A run-up starts the move at full speed."""
-    library: list[tuple[str, Macro, int]] = []
+    library: list[tuple[str, Macro, int]] = [("hop", _jump(0, 1.0), 0)]  # bump what is overhead
     for d in (-1, 1):
         library.append((f"walk{d}", _walk(d), 0))
         library.append((f"slide{d}", _slide(d), d))
@@ -278,8 +285,22 @@ class Explorer:
         self.lanterns = [p for p in world.props if isinstance(p, DashLantern)]
         self.plates = [p for p in world.props if isinstance(p, PoundPlate)]
         self.gates = [p for p in world.props if isinstance(p, Gate)]
+        # Pools and norias: they open with their group like a gate does.
+        self.waterworks = [g for g in world.gates if not isinstance(g, Gate)]
+        # Things the nightingale's song undoes (the veil): open once every page is found.
+        self.veils = [p for p in world.props if hasattr(p, "hear_song")]
         self.open_groups: set[str] = set()
         self.pages = {item.index: item.rect for item in world.items if type(item).__name__ == "Page"}
+        # Pages that only show once a group opens (hidden in a dry pool's lotus).
+        self.page_groups: dict[int, str] = {}
+        for pool in self.waterworks:
+            for item in getattr(pool, "treasures", ()):
+                self.pages[item.index] = item.rect
+                self.page_groups[item.index] = pool.group
+        # A page a thief keeps: reaching his ground is enough (he can always be beaten there).
+        for prop in world.props:
+            if type(prop).__name__ == "Qird":
+                self.pages[prop.page_index] = prop.area.inflate(0, 2 * T).move(0, -T)
         self.checkpoints = {c.checkpoint_id: c.rect for c in world.checkpoints}
         self.goals = [g.rect for g in world.goals]
         if world.boss is not None:
@@ -301,11 +322,31 @@ class Explorer:
             gate.open = gate.group in self.open_groups
             gate._pending_close = False
             gate._apply(world, solid=not gate.open)
+        for works in self.waterworks:
+            works.force_open(world, works.group in self.open_groups)
+        for veil in self.veils:
+            if veil.solved_group in self.open_groups:
+                veil._apply(world, solid=False)
         for ring in self.rings:
             ring.angle, ring.angular_velocity, ring.held, ring._cooldown = 0.0, 0.0, False, 0.0
         for lantern in self.lanterns:
             lantern._timer = 0.0
         world.events.drain()
+
+    def _set_phase(self, phase: str) -> None:
+        """Make ``phase``'s sun or moon blocks the solid ones."""
+        switch = self.world.switch
+        if not phase or switch is None:
+            return
+        switch.active = phase
+        for block in switch.blocks:
+            block._active = block.color == phase
+            block._pending = block._warning = False
+            self.world.collision.set(*block.cell, TileCollision.SOLID if block._active else TileCollision.EMPTY)
+
+    def _phase(self) -> str:
+        switch = self.world.switch
+        return switch.active if switch is not None and switch.blocks else ""
 
     def _place(self, node: Node, vx: float) -> None:
         from entities.player import PlayerState
@@ -327,6 +368,13 @@ class Explorer:
         p.state = PlayerState.RUNNING if vx else PlayerState.IDLE
         p._state_time = 0.0
         p.door = None
+        # The reset closed every cracked stone again, but burst stone stays open
+        # in the game: a prince standing in a cracked doorway had burst it.
+        body = p.rect
+        for cell, block in list(self.world.blocks.items()):
+            if type(block).__name__ == "CrackedBlock" and block.rect.colliderect(body):
+                self.world.blocks.pop(cell, None)
+                self.world.collision.set(*cell, TileCollision.EMPTY)
 
     def _step(self, dt: float) -> None:
         """One step of the parts of Player.update that matter for movement."""
@@ -344,6 +392,7 @@ class Explorer:
     def simulate(self, node: Node, macro: Macro, run_up: int) -> tuple[Node | None, set[str]]:
         """Returns (landing node or None if dead/stuck, things touched)."""
         self._reset_world()
+        self._set_phase(node.phase)
         p = self.player
         world = self.world
         self._place(node, run_up * p.physics.max_run_speed)
@@ -381,7 +430,7 @@ class Explorer:
                     if rect.colliderect(prop.touch_rect()):
                         prop.on_touch(p, world)
             for index, page in self.pages.items():
-                if rect.colliderect(page):
+                if rect.colliderect(page) and self.page_groups.get(index, "") in self.open_groups | {""}:
                     touched.add(f"page:{index}")
             for cid, crect in self.checkpoints.items():
                 if rect.colliderect(crect):
@@ -405,14 +454,17 @@ class Explorer:
             return None, touched
         # Settle: if standing on a crumble slab etc. it's still a place to be.
         x = int(p.body.centerx // T) * T + T // 2
-        return Node(x, round(p.body.bottom)), touched
+        return Node(x, round(p.body.bottom), self._phase()), touched
 
     def explore(self, verbose: bool = False) -> dict:
-        start = Node(int(self.spawn[0] // T) * T + T // 2, round(self.spawn[1]))
+        start = Node(int(self.spawn[0] // T) * T + T // 2, round(self.spawn[1]), self._phase())
         while True:
             groups_before = set(self.open_groups)
             result = self._bfs(start, verbose)
             opened = {thing.split(":", 1)[1] for thing in result["touched"] if thing.startswith("plate:")}
+            found = {int(thing.split(":", 1)[1]) for thing in result["touched"] if thing.startswith("page:")}
+            if found >= set(self.pages):
+                opened |= {veil.solved_group for veil in self.veils}
             self.open_groups |= opened
             if self.open_groups == groups_before:
                 return result
@@ -425,7 +477,7 @@ class Explorer:
                 target = self.doors.get(door.target_door)
                 if target is not None:
                     ax, ay = target.arrival_point
-                    targets.append((Node(int(ax // T) * T + T // 2, round(ay)), set()))
+                    targets.append((Node(int(ax // T) * T + T // 2, round(ay), node.phase), set()))
         return targets
 
     def _bfs(self, start: Node, verbose: bool) -> dict:
@@ -501,7 +553,8 @@ def _pool(file_name: str, maps_dir, open_groups: set[str]):  # noqa: ANN001, ANN
         return None
     import multiprocessing
 
-    context = multiprocessing.get_context("fork")
+    # Windows has no fork: spawned workers import this module afresh.
+    context = multiprocessing.get_context("spawn" if sys.platform == "win32" else "fork")
     return context.Pool(WORKERS, initializer=_init_worker, initargs=(file_name, maps_dir, open_groups))
 
 

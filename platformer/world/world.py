@@ -87,6 +87,9 @@ class World:
         self.updrafts: list["Updraft"] = []
         self.plates: list["PoundPlate"] = []
         self.gates: list["Gate"] = []
+        # Puzzle groups solved for good this life (a pond filled, a veil burst):
+        # helpers like the gardener change their words when they see one here.
+        self.solved: set[str] = set()
 
         # Set when the player finishes entering a door; the scene handles it.
         self.pending_door: Door | None = None
@@ -240,7 +243,11 @@ class World:
                             break
             elif player.can_be_hurt and projectile.rect.colliderect(player.rect.inflate(-4, -4)):
                 projectile.expire(self)
-                player.take_damage(self)
+                hit_player = getattr(projectile, "hit_player", None)
+                if hit_player is not None:
+                    hit_player(player, self)  # a missile that only knocks the prince about (Qird's oranges)
+                else:
+                    player.take_damage(self)
 
     def _touch_props(self) -> None:
         if not self.player.is_controllable:

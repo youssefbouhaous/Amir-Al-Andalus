@@ -85,7 +85,9 @@ class StoryTests(unittest.TestCase):
             level = self.levels.load(file)
             self.assertEqual(ARRIVALS[file].theme, level.theme)
             self.assertEqual(ARRIVALS[file].music, level.music)
-            self.assertEqual(len(MANUSCRIPTS[file]), len(level.objects_of("page")))
+            # A page can also be kept by a thief (Qird on level 1).
+            kept = sum(1 for spec in level.objects_of("qird") if spec.get_int("page", -1) >= 0)
+            self.assertEqual(len(MANUSCRIPTS[file]), len(level.objects_of("page")) + kept)
         self.assertEqual(set(DEPARTURES), {"level6.tmx", "level10.tmx", "level15.tmx"})
         keys = [s.key for s in (*ARRIVALS.values(), *DEPARTURES.values())]
         self.assertEqual(len(keys), len(set(keys)))

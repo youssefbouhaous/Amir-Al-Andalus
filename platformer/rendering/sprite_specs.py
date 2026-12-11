@@ -5,7 +5,7 @@ To replace a placeholder, create the PNG named in ``image_path`` inside
 ``python -m tools.build_assets --export-sprites`` to get template PNGs).
 """
 
-from rendering.art import enemies, items, prince
+from rendering.art import enemies, items, orchard_folk, prince
 from rendering.sprite_library import AnimationSpec, SheetSpec
 
 PLAYER_ANIMATIONS = {
@@ -92,6 +92,17 @@ BAT = SheetSpec(
     enemies.paint_bat,
 )
 
+# The Moon-Clock's brass crow: the bat's rows (hang = perched, walk = flying).
+CROW = SheetSpec(
+    "brass_crow.png", 32, 32,
+    {
+        "hang": AnimationSpec(row=0, frame_count=2, frame_duration=0.6),
+        "walk": AnimationSpec(row=1, frame_count=4, frame_duration=0.07),
+        "squashed": AnimationSpec(row=2, frame_count=1, frame_duration=1.0),
+    },
+    orchard_folk.paint_crow,
+)
+
 GHUL = SheetSpec(
     "ghul.png", 32, 40,
     {
@@ -145,6 +156,6 @@ FIREBALL = SheetSpec(
 )
 
 ALL_SHEETS = (
-    PLAYER, PLAYER_POWERED, PLAYER_STAR, WALKER, HOPPER, FLYER, HEDGEHOG, BAT, GHUL,
+    PLAYER, PLAYER_POWERED, PLAYER_STAR, WALKER, HOPPER, FLYER, HEDGEHOG, BAT, CROW, GHUL,
     COIN, POWERUP, EXTRA_LIFE, STAR_POWER, PAGE, STAR_PROJECTILE, FIREBALL,
 )

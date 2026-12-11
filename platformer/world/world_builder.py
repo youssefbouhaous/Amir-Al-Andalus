@@ -47,6 +47,7 @@ def build_world(
     checkpoint_id: int | None = None,
     spawn_door: str | None = None,
     found_pages: Collection[int] = (),
+    open_groups: Collection[str] = (),
 ) -> World:
     player_animations = {
         PowerLevel.NONE: sprites.animations(sprite_specs.PLAYER),
@@ -77,6 +78,14 @@ def build_world(
     builder = _Builder(world, level, sprites, assets, checkpoint_id, found_pages)
     for spec in level.objects:
         builder.add(spec)
+    # Things that gather their neighbours once everything exists (a pool takes the
+    # lily pads and the page floating in it).
+    for prop in list(world.props):
+        link = getattr(prop, "link", None)
+        if link is not None:
+            link(world)
+    if str(level.properties.get("remember_solved", "")).lower() in ("true", "1", "yes"):
+        _reopen(world, set(open_groups))
     world.switch.start(world)
 
     spawn = _resolve_spawn(world, level, checkpoint_id, spawn_door)
@@ -90,6 +99,23 @@ def build_world(
         if settle is not None:
             settle(player.body.bottom)
     return world
+
+
+def _reopen(world: World, groups: set[str]) -> None:
+    """Puzzles solved before a fall stay solved: their plates stay down, their
+    gates open, their pools full, their wheels turning."""
+    if not groups:
+        return
+    for plate in world.plates:
+        if plate.group in groups and plate.timer <= 0:
+            plate.force_pressed()
+    for gate in world.gates:
+        if gate.group in groups:
+            gate.force_open(world, True)
+    for prop in world.props:
+        group = getattr(prop, "solved_group", None)
+        if group in groups:
+            prop.force_solved(world)
 
 
 def _resolve_spawn(
@@ -186,6 +212,12 @@ class _Builder:
             "gate": self._add_gate,
             "flood": self._add_flood,
             "blade_trap": self._add_blade_trap,
+            "sluice_pool": self._add_sluice_pool,
+            "noria": self._add_noria,
+            "moon_veil": self._add_moon_veil,
+            "gardener": self._add_gardener,
+            "qird": self._add_qird,
+            "arch_door": self._add_arch_door,
         }
 
     def add(self, spec: ObjectSpec) -> None:
@@ -440,6 +472,56 @@ class _Builder:
         gate.register(self._world)
         self._world.props.append(gate)
         self._world.gates.append(gate)
+
+    # --- The orchard's waterworks and folk (level 1) -----------------------------------------
+    def _add_sluice_pool(self, spec: ObjectSpec) -> None:
+        """A dry pond that fills when its group opens. The object spans the full
+        surface down to the bottom of the pit; ``bed`` is the dry mud's depth."""
+        from objects.waterworks import SluicePool
+
+        pool = SluicePool(pygame.Rect(spec.rect), spec.get_str("group", "a"), spec.get_float("bed", 3.0))
+        self._world.props.append(pool)
+        self._world.gates.append(pool)
+
+    def _add_noria(self, spec: ObjectSpec) -> None:
+        from objects.waterworks import Noria
+
+        noria = Noria(spec.rect.center, spec.rect.width / 2, spec.get_int("seats", 4), spec.get_float("speed", -30.0),
+                      spec.get_str("group", "a"), spec.get_int("seat_width", 56))
+        self._world.props.append(noria)
+        self._world.gates.append(noria)
+
+    def _add_moon_veil(self, spec: ObjectSpec) -> None:
+        from objects.waterworks import MoonVeil
+
+        veil = MoonVeil(pygame.Rect(spec.rect), spec.get_str("group", "veil"))
+        veil.register(self._world)
+        self._world.props.append(veil)
+
+    def _add_gardener(self, spec: ObjectSpec) -> None:
+        from objects.orchard_folk import Gardener
+
+        font = self._assets.get_font(settings.SIGN_FONT_SIZE, "body")
+        text = spec.get_str("text", "...").replace("\\n", "\n")
+        solved = spec.get_str("solved_text").replace("\\n", "\n")
+        self._world.props.append(Gardener(spec.midbottom, make_bubble(font, text),
+                                          make_bubble(font, solved) if solved else None,
+                                          spec.get_str("solved_group")))
+
+    def _add_qird(self, spec: ObjectSpec) -> None:
+        """The object is the stretch of floor he keeps (its bottom is the floor)."""
+        from objects.orchard_folk import Qird
+
+        index = spec.get_int("page", 0)
+        self._world.props.append(
+            Qird(pygame.Rect(spec.rect), spec.get_str("group", "qird"), index,
+                 self._sprites.animations(sprite_specs.PAGE), index in self._found_pages)
+        )
+
+    def _add_arch_door(self, spec: ObjectSpec) -> None:
+        from objects.orchard_folk import ArchDoor
+
+        self._world.props.append(ArchDoor(spec.midbottom))
 
     def _add_flood(self, spec: ObjectSpec) -> None:
         from objects.mechanisms import RisingFlood

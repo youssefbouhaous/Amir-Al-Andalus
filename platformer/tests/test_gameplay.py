@@ -96,8 +96,12 @@ class GameplayTests(unittest.TestCase):
         self.assertNotEqual(world.player.state, PlayerState.DEAD)
 
     def test_each_main_route_can_be_crossed_with_normal_jump_holds(self):
-        """A missed optional challenge must not make the campaign unwinnable."""
-        for number in range(1, 11):
+        """A missed optional challenge must not make the campaign unwinnable.
+
+        Level 1 is a chain of puzzles, not a route to run: tests/test_orchard_puzzles.py
+        plays each of them, and tools/check_levels.py proves it can be finished.
+        """
+        for number in range(2, 11):
             with self.subTest(level=number):
                 world = self.world(number)
                 world.enemies = []

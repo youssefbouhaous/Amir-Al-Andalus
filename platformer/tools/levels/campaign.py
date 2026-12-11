@@ -71,42 +71,10 @@ class Route:
 
 
 def orchard() -> LevelDef:
-    r = Route(200, [(0, 22), (26, 21), (34, 20), (44, 22), (72, 21),
-                    (82, 20), (94, 22), (130, 21), (140, 19), (150, 21), (170, 22)])
-    r.sign(7, "X / J / Shift: slash!\nYou can attack without a power-up.\nHold jump to leap farther.")
-    r.strip(12, 18, 1, "P")
-    r.coins(15, 20, 4)
-    r.enemy(22)
-    r.page(37, 17, 0)
-    r.coins(28, 19, 4)
-    r.enemy(40, "jar")
-    r.checkpoint(48)
-    r.sign(50, "The lily pads dip, but stay safe.\nJump from pad to pad across the pond.")
-    r.pool(56, 68)
-    for x in (56, 60, 64):
-        r.obj(x, 22.25, O("lily_pad", w=2, flower=x == 60))
-        r.coins(x, 19, 1)
-    r.enemy(79)
-    r.strip(84, 17, 5)
-    r.coins(84, 16, 3)
-    r.enemy(92, "jar")
-    r.checkpoint(103)
-    r.sign(107, "Land on the drum and hold jump\nto reach the orchard balcony.")
-    r.ground_obj(114, O("drum"))
-    r.strip(116, 17, 7)
-    r.page(120, 16, 1)
-    r.coins(116, 16, 2)
-    r.enemy(133)
-    r.page(144, 16, 2)
-    r.strip(136, 17, 1, "P")
-    r.pool(155, 165)
-    for x in (155, 159, 163):
-        r.obj(x, 21, O("lily_pad", w=2))
-    r.checkpoint(173)
-    r.enemy(183, "jar")
-    r.coins(187, 20, 4)
-    return r.finish(1, "The Orange Orchard", "First steps, spring drums and lily ponds", "garden",
-                    Terrain(), "dawn")
+    """Level 1 is built from puzzle sections rather than one route (tools/levels/orange_orchard.py)."""
+    from tools.levels.orange_orchard import orange_orchard
+
+    return orange_orchard()
 
 
 def rooftops() -> LevelDef:
