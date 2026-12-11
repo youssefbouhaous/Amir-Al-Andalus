@@ -52,7 +52,7 @@ def _entries() -> list[Entry]:
     return [
         Entry(
             "level1.tmx", "Chapter of birds that sing by water: the brass nightingale",
-            l01.MoonTroupe, nightingale.BrassNightingale, 184, 22,
+            l01.MoonTroupe, nightingale.BrassNightingale, 168, 22,
             "Water held by a spell trembles at a true note.",
             "I set a nightingale of brass upon a pipe of falling water, so that the water "
             "pressed the air through its throat, and it sang. Its note is true. Water that a "

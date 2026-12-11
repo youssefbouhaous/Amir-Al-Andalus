@@ -188,6 +188,13 @@ class PoundPlate(Prop):
             gate.set_open(True, world)
         emitters.sparkle_burst(world.particles, self.rect.centerx, self.rect.top, (255, 220, 120), 10, 120)
         world.events.emit(EventType.PLATE_PRESSED, self.rect.midtop)
+        if self.timer <= 0:
+            world.events.emit(EventType.GROUP_OPENED, self.rect.midtop, self.group)
+
+    def force_pressed(self) -> None:
+        """Already pressed in an earlier life (a remembered puzzle): no sound, no sparkle."""
+        self.pressed = True
+        self._left = 0.0
 
     def update(self, dt: float, world: "World") -> None:
         self._time += dt
@@ -262,6 +269,13 @@ class Gate(Prop):
             world.events.emit(EventType.GATE_OPENED, self.rect.midbottom)
         else:
             self._pending_close = True
+
+    def force_open(self, world: "World", value: bool) -> None:
+        """Set the gate's state at once, without sound or animation."""
+        self.open = value
+        self._pending_close = False
+        self._openness = 1.0 if value else 0.0
+        self._apply(world, solid=not value)
 
     def update(self, dt: float, world: "World") -> None:
         if self._pending_close and not world.anything_overlaps(self.rect):

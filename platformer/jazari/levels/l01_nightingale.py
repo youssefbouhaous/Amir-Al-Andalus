@@ -302,6 +302,10 @@ class BrassNightingale(Power):
                     and song.reaches(prop.rect.centerx, prop.rect.centery):
                 self.shaken.add(id(prop))
                 self._shake_tree(prop, world)
+            hear = getattr(prop, "hear_song", None)
+            if hear is not None:
+                # Water held in a false shape (the Moon-Clock's veil) trembles and bursts.
+                hear(song, world)
 
     def _shake_tree(self, tree, world: "World") -> None:  # noqa: ANN001
         rustle = getattr(tree, "rustle", None)

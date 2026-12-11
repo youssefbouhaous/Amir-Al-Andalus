@@ -100,6 +100,52 @@ class Bat(Enemy):
         return True
 
 
+class BrassCrow(Bat):
+    """One of the Moon-Clock's clockwork crows. It perches on a tree or a wall,
+    dives at the prince as he passes below, then flaps straight back to its
+    perch (through anything in the way: it is a bird of brass and spells)."""
+
+    poof_color = (230, 190, 100)
+    TAKE_OFF = 0.18
+
+    def behave(self, dt: float, world: "World") -> None:
+        if self.mode == BatMode.HANGING:
+            super().behave(dt, world)
+            return
+        self._time += dt
+        body = self.body
+        if self.mode == BatMode.DIVING:
+            tx, ty = self._target
+            dx, dy = tx - body.centerx, ty - body.centery
+            distance = math.hypot(dx, dy)
+            if distance < 12 or self._time > 1.6 or body.hit_wall:
+                # The dive is spent: fly home (a bat would perch on any ceiling it bumps).
+                self.mode = BatMode.FLEEING
+                self._time = 0.0
+                return
+            if self._time < self.TAKE_OFF:
+                # A flap up off its perch first: a crow dives from the air, it doesn't slide along a ledge.
+                body.velocity.update(self.facing * 60, -170)
+            else:
+                body.velocity.update(dx / distance * ENEMY.bat_dive_speed, dy / distance * ENEMY.bat_dive_speed)
+            move_body(body, dt, world.collision)
+            return
+        home_x, home_y = self._home
+        dx, dy = home_x - body.x, home_y - body.y
+        distance = math.hypot(dx, dy)
+        if distance < 5 or self._time > 4.0:
+            body.x, body.y = home_x, home_y
+            body.velocity.update(0, 0)
+            self.mode = BatMode.HANGING
+            self.animator.play("hang")
+            return
+        speed = ENEMY.bat_flee_speed * 1.1
+        body.velocity.update(dx / distance * speed, dy / distance * speed)
+        self.facing = 1 if dx > 0 else -1
+        body.x += body.velocity.x * dt
+        body.y += body.velocity.y * dt
+
+
 class Ghul(Enemy):
     """A shy desert spirit. It glides toward the prince (through walls) only
     while his back is turned, and covers its face when he looks at it.

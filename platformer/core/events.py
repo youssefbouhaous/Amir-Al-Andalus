@@ -66,6 +66,9 @@ class EventType(Enum):
     BOSS_SLAM = auto()
     BOSS_DEFEATED = auto()
     SWORD_APPEARED = auto()
+    # A puzzle solved for good (a sluice opened, a veil burst, a thief beaten).
+    # value: its group name. Levels with "remember_solved" keep it after a fall.
+    GROUP_OPENED = auto()
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,7 @@ Adding an enemy type = write a subclass of Enemy + add one entry here.
 from collections.abc import Callable
 
 from core import settings
-from entities.enemies.creatures import Bat, Ghul, Hedgehog
+from entities.enemies.creatures import Bat, BrassCrow, Ghul, Hedgehog
 from entities.enemies.enemy import Enemy
 from entities.enemies.flyer import Flyer
 from entities.enemies.hopper import Hopper
@@ -59,6 +59,11 @@ def _create_bat(spec: ObjectSpec, sprites: SpriteLibrary) -> Enemy:
     return Bat(midbottom, sprites.animations(sprite_specs.BAT), _facing(spec))
 
 
+def _create_crow(spec: ObjectSpec, sprites: SpriteLibrary) -> Enemy:
+    # Crows perch on top of things: the object's bottom is the perch.
+    return BrassCrow(spec.midbottom, sprites.animations(sprite_specs.CROW), _facing(spec))
+
+
 def _create_ghul(spec: ObjectSpec, sprites: SpriteLibrary) -> Enemy:
     return Ghul(spec.midbottom, sprites.animations(sprite_specs.GHUL), _facing(spec))
 
@@ -74,6 +79,8 @@ ENEMY_FACTORIES: dict[str, EnemyFactory] = {
     "hedgehog": _create_hedgehog,
     "spiky": _create_hedgehog,
     "bat": _create_bat,
+    "crow": _create_crow,
+    "brass_crow": _create_crow,
     "ghul": _create_ghul,
     "ghost": _create_ghul,
     "mirror_duelist": lambda spec, sprites: MirrorDuelist(

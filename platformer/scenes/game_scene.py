@@ -334,6 +334,7 @@ class GameScene(Scene):
             checkpoint_id=self._session.checkpoint_id,
             spawn_door=spawn_door,
             found_pages=found | self._session.pages_found,
+            open_groups=self._session.opened_groups,
         )
         from jazari.catalog import install
 
